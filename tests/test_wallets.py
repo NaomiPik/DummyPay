@@ -4,13 +4,15 @@ from decimal import Decimal
 import pytest
 from playwright.sync_api import expect
 
+from config import BASE_URL
+
 
 @pytest.mark.skip(
     reason="Requires a user with fewer than four wallet types"
 )
 def test_add_wallet_enabled(logged_in):
     """
-    WAL-001: Verify that the Add wallet button is enabled
+    WAL-003a: Verify that the Add wallet button is enabled
     when the user has fewer than four wallet types.
     """
 
@@ -363,6 +365,8 @@ def test_WAL_010_total_balance_calculation(logged_in):
 
     
 
+    assert match, f"Total balance not found in: {total_text!r}"
+
     actual_total = parse_amount(match.group())
 
     # Step 5: Compare total with ILS wallet balance
@@ -477,7 +481,7 @@ def test_WAL_012_change_preferred_currency(logged_in):
         """
 
         # Step 2: Navigate to Settings
-        page.goto("https://dummypay.vercel.app/settings")
+        page.goto(f"{BASE_URL}/settings")
 
         expect(
             page.get_by_role(
@@ -581,7 +585,7 @@ def test_WAL_012_change_preferred_currency(logged_in):
         )
 
         # Step 6: Navigate to Wallets
-        page.goto("https://dummypay.vercel.app/wallets")
+        page.goto(f"{BASE_URL}/wallets")
 
         expect(
             wallets.get_wallet_title(currency)

@@ -3,9 +3,6 @@ from utilities.consts import FUNCTIONS
 
 __all__ = ["get_wallet_summary"]
 
-def get_wallet_summary():
-    wallet_summary = rpc(FUNCTIONS.WALLET_SUMMARY)
-    return wallet_summary
 
-def get_all_wallets():
-    return "abc"
+def get_wallet_summary():
+    return rpc(FUNCTIONS.WALLET_SUMMARY)

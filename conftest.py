@@ -1,6 +1,6 @@
 import pytest
 
-from config import BASE_URL, PASSWORD, USER, VALID_EMAIL, VALID_PASSWORD
+from config import BASE_URL, PASSWORD, USER
 from pages.login_page import LoginPage
 
 
