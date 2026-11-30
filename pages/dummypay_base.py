@@ -123,7 +123,12 @@ class DummyPayBase(BasePage):
         self.nav_link("Bank Accounts").click()
         return BankAccounts(self.page)
 
+    
+
     def go_to_settings(self):
         """Navigate to Profile & Settings."""
+        from pages.settings_page import SettingsPage
+
         self.nav_link("Profile & Settings").click()
         self.page.wait_for_url("**/settings")
+        return SettingsPage(self.page)

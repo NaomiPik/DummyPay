@@ -598,7 +598,6 @@ import re
 
 import pytest
 from playwright.sync_api import expect
-
 from config import USER
 from pages.send_money import AMOUNT_STEP_TEXT, RECIPIENT_STEP_TEXT, REVIEW_TEXT
 from utilities.backend.transfers import (
@@ -632,8 +631,6 @@ def assert_amount_rejected(flow, typed_value, expected_error):
     expect(flow.page.get_by_text(REVIEW_TEXT, exact=True)).not_to_be_visible()
     expect(flow.confirm_button()).not_to_be_visible()
 
-
-# --------------------------------------------------------------------------- #
 # Step 1 - Recipient
 # --------------------------------------------------------------------------- #
 @pytest.mark.smoke
