@@ -1,481 +1,486 @@
 
-# from decimal import Decimal
-# from playwright.sync_api import expect
-# import pytest
-# import re
-# from pages.conversion_page import ConversionPage
+import pytest
+from config import USER, PASSWORD
+from itertools import permutations
+from utilities.consts import CURENCY
+from playwright.sync_api import expect
+from decimal import Decimal, ROUND_HALF_UP
+from utilities.backend.wallets_api import get_wallet_summary
+from utilities.backend.conversion_api import get_exchange_rate
+from utilities.backend.conversion_api import preview_conversion
+from utilities.backend.conversion_api import get_exchange_rates
+CURRENCIES = [currency.value for currency in CURENCY]
 
 
-# CURRENCIES = ["ILS", "EUR", "USD", "GBP"]
 
 
-# @pytest.mark.parametrize(
-#     "from_currency,to_currency",
-#     [
-#         (source, target)
-#         for source in CURRENCIES
-#         for target in CURRENCIES
-#     ]
-# )
+@pytest.mark.parametrize(
+    "source,target",
+    list(permutations(CURRENCIES, 2))
+)
+def test_con_001_conversion_accuracy(conversion, source, target):
+    """
+    CON-001: Verify conversion amounts and exchange rates
+    against the backend for all different currency pairs.
+    """
 
-# def test_CON_all_currency_pairs(
-#     logged_in_conversion,
-#     from_currency,
-#     to_currency
-# ):
-#     """
-#     Verify that all 16 currency pairs can be selected
-#     and display a valid conversion result.
 
-#     Exchange rate accuracy is outside this test's scope.
-#     """
+    # Arrange: Retrieve the expected conversion from the API.
+    amount = "100"
 
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
 
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency=from_currency,
-#         to_currency=to_currency
-#     )
+    api_result = preview_conversion(
+        10000, source, target,
+        email=USER,
+        password=PASSWORD
+    )
 
-#     expect(conversion.from_currency).to_contain_text(
-#         from_currency
-#     )
 
-#     expect(conversion.to_currency).to_contain_text(
-#         to_currency
-#     )
+    expected_amount = Decimal(
+        api_result["receiving_amount_minor"]
+    ) / 100
 
-#     expect(conversion.amount_input).to_have_value("100")
 
-#     actual = conversion.get_converted_amount()
+    expected_rate = Decimal(
+        str(api_result["rate"])
+    ).quantize(
+        Decimal("0.000001"),
+        rounding=ROUND_HALF_UP
+    )
 
-#     assert actual > Decimal("0"), (
-#         f"Invalid conversion result for "
-#         f"{from_currency} -> {to_currency}: {actual}"
-#     )
 
+    # Act: Perform the conversion through the UI.
+    conversion.set_conversion(amount, source, target)
 
 
-# def test_CON_009_swap_currencies(logged_in_conversion):
-#     """
-#     CON-009: Verify that the Swap button
-#     reverses the source and target currencies.
-#     """
+    # Assert: Verify the selected currencies and amount.
+    assert conversion.get_from_currency() == source
+    assert conversion.get_to_currency() == target
+    assert conversion.get_amount_value() == amount
 
-#     # Arrange: Open the conversion calculator
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
 
-#     # Set the initial conversion
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency="ILS",
-#         to_currency="USD"
-#     )
+    # Verify the conversion result and exchange rate.
+    conversion.expect_converted_amount(expected_amount)
+    assert conversion.get_displayed_rate() == expected_rate
 
-#     # Verify the initial currencies
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
 
-#     # Act: Click the Swap button
-#     conversion.swap_currencies()
+@pytest.mark.parametrize("currency", CURRENCIES)
+def test_con_002_same_currency_conversion(conversion, currency):
+    """
+    CON-002: Verify that converting a currency to itself
+    preserves the amount and uses an exchange rate of 1.
+    """
 
-#     # Assert: Verify that the currencies were swapped
-#     expect(conversion.from_currency).to_contain_text("USD")
-#     expect(conversion.to_currency).to_contain_text("ILS")
 
-#     # Verify that the amount remains unchanged
-#     assert conversion.get_amount_value() == "100"
+    # Arrange: Define the conversion amount.
+    amount = "150.75"
 
-#     # Verify that a conversion result is available
-#     actual = conversion.get_converted_amount()
 
-#     assert actual > 0, (
-#         f"Expected a positive conversion result "
-#         f"after Swap, got {actual}"
-#     )
+    # Act: Convert the currency to itself.
+    conversion.set_conversion(amount, currency, currency)
 
 
+    # Assert: Verify the selected currencies.
+    assert conversion.get_from_currency() == currency
+    assert conversion.get_to_currency() == currency
 
-# def test_CON_010_double_swap_restores_original_currencies(logged_in_conversion):
-#     """
-#     CON-010: Verify that clicking Swap twice
-#     restores the original currency selection
-#     and preserves the entered amount.
-#     """
 
-#     # Arrange: Open the conversion calculator
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
+    # Verify that the entered amount remains unchanged.
+    assert conversion.get_amount_value() == amount
 
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency="ILS",
-#         to_currency="USD"
-#     )
 
-#     # Verify the initial state
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
-#     assert conversion.get_amount_value() == "100"
+    # Verify the exchange rate and conversion result.
+    assert conversion.get_displayed_rate() == Decimal("1")
+    conversion.expect_converted_amount(Decimal(amount))
 
-#     # Act: Perform the first swap
-#     conversion.swap_currencies()
 
-#     # Assert: Verify the reversed currencies
-#     expect(conversion.from_currency).to_contain_text("USD")
-#     expect(conversion.to_currency).to_contain_text("ILS")
+def test_con_003_swap_currencies(conversion):
+    """
+    CON-003: Verify that swapping currencies preserves
+    the entered amount and updates the conversion correctly.
+    """
 
-#     # Act: Perform the second swap
-#     conversion.swap_currencies()
-
-#     # Assert: Verify the original currencies are restored
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
 
-#     # Verify the entered amount is preserved
-#     assert conversion.get_amount_value() == "100"
-
-
+    # Arrange: Set the initial conversion.
+    amount = "100"
+    source = "ILS"
+    target = "USD"
 
-# def test_CON_011_double_swap_restores_conversion_result(logged_in_conversion):
-#     """
-#     CON-011: Verify that swapping currencies twice
-#     restores the original conversion result.
-#     """
-
-#     # Arrange: Open the conversion calculator
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
 
-#     # Set the initial conversion
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency="ILS",
-#         to_currency="USD"
-#     )
-
-#     # Verify the initial currencies
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
-
-#     # Save the original conversion result
-#     original_result = conversion.get_converted_amount()
+    conversion.set_conversion(amount, source, target)
 
-#     # Act: Perform the first swap
-#     conversion.swap_currencies()
 
-#     # Verify the currencies were reversed
-#     expect(conversion.from_currency).to_contain_text("USD")
-#     expect(conversion.to_currency).to_contain_text("ILS")
+    # Retrieve the expected result for the reversed pair.
+    api_result = preview_conversion(
+        10000, target, source,
+        email=USER,
+        password=PASSWORD
+    )
 
-#     # Act: Perform the second swap
-#     conversion.swap_currencies()
 
-#     # Verify the original currencies were restored
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
-
-#         # Verify the original conversion result was restored
-#     restored_result = conversion.get_converted_amount()
-
-#     assert restored_result == original_result, (
-#         f"Conversion result was not restored. "
-#         f"Expected {original_result}, got {restored_result}"
-#     )
-
-
-
-
-# @pytest.mark.parametrize("currency", [
-#     "ILS",
-#     "USD",
-#     "EUR",
-#     "GBP"
-# ])
-# def test_CON_012_same_currency_conversion(logged_in_conversion, currency):
-#     """
-#     CON-012: Verify that converting a currency
-#     to itself preserves the amount and uses rate 1.
-#     """
-
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
+    expected_amount = Decimal(
+        api_result["receiving_amount_minor"]
+    ) / 100
 
-#     amount = "100"
-
-#     conversion.set_conversion(
-#         amount=amount,
-#         from_currency=currency,
-#         to_currency=currency
-#     )
-
-#     # Verify selected currencies
-#     expect(conversion.from_currency).to_contain_text(currency)
-#     expect(conversion.to_currency).to_contain_text(currency)
-
-#     # Verify the entered amount
-#     expect(conversion.amount_input).to_have_value(amount)
-
-#     # Wait for the exact expected exchange rate
-#     expected_rate_text = (
-#     f"Rate: 1 {currency} = 1.00 {currency}"
-#    )
-
-#     expect(
-#         conversion.section.get_by_text(
-#             expected_rate_text,
-#             exact=True
-#         )
-#     ).to_be_visible(timeout=10000)
-
-#     # Verify the numeric exchange rate
-#     rate = conversion.get_displayed_rate()
-
-#     assert rate == Decimal("1"), (
-#         f"Expected rate 1 for {currency} -> {currency}, "
-#         f"got {rate}"
-#     )
-
-#     # Verify the converted amount
-#     actual = conversion.get_converted_amount()
-
-#     assert actual == Decimal(amount), (
-#         f"Expected {amount} {currency}, "
-#         f"got {actual}"
-#     )
-
-
-# def test_CON_013_dynamic_amount_update(logged_in_conversion):
-#     """
-#     CON-013: Verify that changing the conversion amount
-#     updates the result correctly without changing
-#     the exchange rate.
-#     """
-
-#     # Arrange: Open Wallets
-#     wallets = logged_in_conversion.go_to_wallets()
-
-#     # Read the current USD exchange rate
-#     wallet_rate = wallets.get_exchange_rate("USD")
-
-#     conversion = wallets.get_conversion()
-
-#     # Step 1: Set initial conversion
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency="ILS",
-#         to_currency="USD"
-#     )
-
-#     # Verify initial amount
-#     expect(conversion.amount_input).to_have_value("100")
-
-#     # Step 2: Wait for the correct exchange rate
-#     rate_locator = conversion.section.get_by_text(
-#         re.compile(
-#             r"Rate:\s*1\s+ILS\s*=\s*[\d.]+\s+USD"
-#         )
-#     )
-
-#     expect(rate_locator).to_contain_text(
-#         f"= {wallet_rate} USD",
-#         timeout=15000
-#     )
-
-#     # Read initial rate
-#     rate_before = conversion.get_displayed_rate()
-
-#     # Step 3: Change the amount
-#     conversion.set_amount("200")
-
-#     # Verify new input value
-#     expect(conversion.amount_input).to_have_value("200")
-
-#     # Step 4: Verify rate remains unchanged
-#     rate_after = conversion.get_displayed_rate()
-
-#     assert rate_after == rate_before, (
-#         f"Exchange rate changed unexpectedly: "
-#         f"{rate_before} -> {rate_after}"
-#     )
-
-#     # Step 5: Calculate expected result
-#     expected_amount = conversion.calculate_expected_amount(
-#         "200",
-#         rate_after
-#     )
-
-#     # Step 6: Wait for the converted amount to update
-#     conversion.page.wait_for_function(
-#         """expected => {
-#             const label = [...document.querySelectorAll('p')]
-#                 .find(el =>
-#                     el.textContent.trim() === 'Converted amount'
-#                 );
-
-#             if (!label || !label.nextElementSibling) {
-#                 return false;
-#             }
-
-#             const actual = Number(
-#                 label.nextElementSibling.textContent
-#                     .replace(/[^0-9.-]/g, '')
-#             );
-
-#             return Number.isFinite(actual) &&
-#                 Math.abs(actual - expected) <= 0.01;
-#         }""",
-#         arg=float(expected_amount),
-#         timeout=15000
-#     )
-
-#     # Step 7: Read actual result
-#     actual_amount = conversion.get_converted_amount()
-
-#     # Diagnostics
-#     print(f"Rate before: {rate_before}")
-#     print(f"Rate after: {rate_after}")
-#     print(f"Expected amount: {expected_amount}")
-#     print(f"Actual amount: {actual_amount}")
-
-#     # Step 8: Final assertion
-#     assert abs(
-#         actual_amount - expected_amount
-#     ) <= Decimal("0.01"), (
-#         f"Incorrect conversion result. "
-#         f"Expected {expected_amount}, "
-#         f"got {actual_amount}"
-#     )
-
-
-# def test_CON_014_change_target_currency(logged_in_conversion):
-#     """
-#     CON-014: Verify that changing the target currency
-#     updates the conversion preview correctly.
-
-#     Exchange rate accuracy is outside this test's scope.
-#     """
-
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
-
-#     # Step 1: Set initial conversion
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency="ILS",
-#         to_currency="USD"
-#     )
-
-#     # Step 2: Verify initial state
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
-#     expect(conversion.amount_input).to_have_value("100")
-
-#     # Step 3: Change target currency to EUR
-#     conversion.to_currency.click()
-
-#     conversion.page.get_by_role(
-#         "option",
-#         name="EUR",
-#         exact=True
-#     ).click()
-
-#     # Step 4: Verify source currency remains unchanged
-#     expect(conversion.from_currency).to_contain_text("ILS")
-
-#     # Step 5: Verify target currency changed
-#     expect(conversion.to_currency).to_contain_text("EUR")
-
-#     # Step 6: Verify amount is preserved
-#     expect(conversion.amount_input).to_have_value("100")
-
-#     # Step 7: Verify conversion preview shows new pair
-#     rate_label = conversion.section.get_by_text(
-#         re.compile(
-#             r"Rate:\s*1\s+ILS\s*=\s*[\d.]+\s+EUR\b"
-#         )
-#     )
-
-#     expect(rate_label).to_be_visible(timeout=15000)
-
-#     # Step 8: Verify a numeric result is displayed
-#     actual_amount = conversion.get_converted_amount()
-
-#     assert actual_amount > Decimal("0"), (
-#         "CON-014 FAILED: Expected a positive "
-#         f"conversion result, got {actual_amount}"
-#     )
-
-#     print("\nCON-014 PASSED")
-#     print("Source currency: ILS")
-#     print("Target currency: EUR")
-#     print("Entered amount: 100")
-#     print(f"Displayed converted amount: {actual_amount}")
-
-
-# def test_CON_015_change_source_currency(logged_in_conversion):
-#     """
-#     CON-015: Verify that changing the source currency
-#     updates the conversion preview correctly.
-
-#     Exchange rate accuracy is outside this test's scope.
-#     """
-
-#     wallets = logged_in_conversion.go_to_wallets()
-#     conversion = wallets.get_conversion()
-
-#     # Step 1: Set initial conversion
-#     conversion.set_conversion(
-#         amount="100",
-#         from_currency="ILS",
-#         to_currency="USD"
-#     )
-
-#     # Step 2: Verify initial state
-#     expect(conversion.from_currency).to_contain_text("ILS")
-#     expect(conversion.to_currency).to_contain_text("USD")
-#     expect(conversion.amount_input).to_have_value("100")
-
-#     # Step 3: Change source currency to EUR
-#     conversion.from_currency.click()
-
-#     conversion.page.get_by_role(
-#         "option",
-#         name="EUR",
-#         exact=True
-#     ).click()
-
-#     # Step 4: Verify source currency changed
-#     expect(conversion.from_currency).to_contain_text("EUR")
-
-#     # Step 5: Verify target currency remains unchanged
-#     expect(conversion.to_currency).to_contain_text("USD")
-
-#     # Step 6: Verify amount is preserved
-#     expect(conversion.amount_input).to_have_value("100")
-
-#     # Step 7: Verify conversion preview shows new pair
-#     rate_label = conversion.section.get_by_text(
-#         re.compile(
-#             r"Rate:\s*1\s+EUR\s*=\s*[\d.]+\s+USD\b"
-#         )
-#     )
-
-#     expect(rate_label).to_be_visible(timeout=15000)
-
-#     # Step 8: Verify a numeric result is displayed
-#     actual_amount = conversion.get_converted_amount()
-
-#     assert actual_amount > Decimal("0"), (
-#         "CON-015 FAILED: Expected a positive "
-#         f"conversion result, got {actual_amount}"
-#     )
-
-#     print("\nCON-015 PASSED")
-#     print("Source currency: EUR")
-#     print("Target currency: USD")
-#     print("Entered amount: 100")
-#     print(f"Displayed converted amount: {actual_amount}")
+
+    expected_rate = Decimal(
+        str(api_result["rate"])
+    ).quantize(
+        Decimal("0.000001"),
+        rounding=ROUND_HALF_UP
+    )
+
+
+    # Act: Swap the currencies.
+    conversion.swap_currencies()
+
+
+    # Assert: Verify the reversed currency selection.
+    assert conversion.get_from_currency() == target
+    assert conversion.get_to_currency() == source
+
+
+    # Verify that the entered amount is preserved.
+    assert conversion.get_amount_value() == amount
+
+
+    # Verify the updated conversion against the API.
+    conversion.expect_converted_amount(expected_amount)
+    assert conversion.get_displayed_rate() == expected_rate
+
+
+def test_con_004_dynamic_amount_update(conversion):
+    """
+    CON-004: Verify that changing the amount dynamically
+    updates the conversion result according to the API.
+    """
+
+
+    # Arrange: Read the currently selected currencies.
+    source = conversion.get_from_currency()
+    target = conversion.get_to_currency()
+
+
+    # Ensure that two different currencies are selected.
+    if source == target:
+        target = next(c for c in CURRENCIES if c != source)
+
+
+    # Set the initial conversion.
+    conversion.set_conversion("100", source, target)
+
+
+    # Test multiple amounts without changing currencies.
+    for amount in ["100", "250.75", "50.25"]:
+
+
+        # Retrieve the expected result from the API.
+        api_result = preview_conversion(
+            int(Decimal(amount) * 100),
+            source,
+            target,
+            email=USER,
+            password=PASSWORD
+        )
+
+
+        expected_amount = Decimal(
+            api_result["receiving_amount_minor"]
+        ) / 100
+
+
+        # Act: Update only the amount.
+        conversion.set_amount(amount)
+
+
+        # Assert: Verify that currencies remain unchanged.
+        assert conversion.get_from_currency() == source
+        assert conversion.get_to_currency() == target
+        assert conversion.get_amount_value() == amount
+
+
+        # Verify the updated conversion result.
+        conversion.expect_converted_amount(expected_amount)
+
+
+
+
+def test_con_005_large_amount_conversion(conversion):
+    """
+    CON-005: Verify accurate conversion of a large amount
+    against the backend without losing decimal precision.
+    """
+
+
+    # Arrange: Define a large conversion amount.
+    amount = "999999.99"
+
+
+    # Select currencies dynamically.
+    source = conversion.get_from_currency()
+    target = conversion.get_to_currency()
+
+
+    if source == target:
+        target = next(c for c in CURRENCIES if c != source)
+
+
+    # Retrieve the expected conversion from the API.
+    api_result = preview_conversion(
+        int(Decimal(amount) * 100),
+        source,
+        target,
+        email=USER,
+        password=PASSWORD
+    )
+
+
+    expected_amount = Decimal(
+        api_result["receiving_amount_minor"]
+    ) / 100
+
+
+    # Act: Perform the conversion.
+    conversion.set_conversion(amount, source, target)
+
+
+    # Assert: Verify the selected currencies and amount.
+    assert conversion.get_from_currency() == source
+    assert conversion.get_to_currency() == target
+    assert conversion.get_amount_value() == amount
+
+
+    # Verify the exact conversion result against the API.
+    conversion.expect_converted_amount(expected_amount)
+
+
+def test_con_006_exchange_rates_accuracy(wallets_page):
+    """
+    CON-006: Verify that displayed exchange rates match
+    the backend rates for the user's preferred currency.
+    """
+
+
+    # Arrange: Retrieve the wallet summary from the API.
+    summary = get_wallet_summary(
+        email=USER,
+        password=PASSWORD
+    )
+
+
+    # Identify the preferred currency dynamically.
+    assert summary, "Wallet summary is empty"
+
+
+    source = summary[0]["preferred_currency"]
+
+
+    assert source in CURRENCIES, (
+        f"Unsupported preferred currency: {source}"
+    )
+
+
+    # Identify all supported target currencies.
+    targets = [c for c in CURRENCIES if c != source]
+
+
+    for target in targets:
+
+
+        # Retrieve the expected exchange rate from the API.
+        expected_rate = get_exchange_rate(
+            source,
+            target,
+            email=USER,
+            password=PASSWORD
+        ).quantize(
+            Decimal("0.000001"),
+            rounding=ROUND_HALF_UP
+        )
+
+
+        # Read the displayed exchange rate.
+        actual_rate = wallets_page.get_exchange_rate(
+            currency=target,
+            from_currency=source
+        )
+
+
+        # Assert: Compare the UI rate against the API.
+        assert actual_rate == expected_rate, (
+            f"Rate mismatch for {source} -> {target}: "
+            f"Expected {expected_rate}, got {actual_rate}"
+        )
+
+
+
+
+     # Negative Testing
+
+
+def test_con_007_amount_too_small(conversion):
+    """
+    CON-007: Verify that the application rejects an amount
+    that is too small to produce a valid conversion result.
+    """
+
+
+    # Arrange: Retrieve current exchange rates from the API.
+    rates = get_exchange_rates(
+        email=USER,
+        password=PASSWORD
+    )
+
+
+    # Find a currency pair that rounds 0.01 to zero.
+    pair = next(
+        (
+            rate for rate in rates
+            if rate["from_currency"] != rate["to_currency"]
+            and Decimal("0") < Decimal(str(rate["rate"])) < Decimal("0.5")
+        ),
+        None
+    )
+
+
+    if pair is None:
+        pytest.skip("No suitable exchange rate for this scenario")
+
+
+    source = pair["from_currency"]
+    target = pair["to_currency"]
+
+
+    # Act: Enter the minimum positive amount.
+    conversion.set_conversion("0.01", source, target)
+
+
+    # Assert: Verify the validation message.
+    expect(
+        conversion.get_validation_message(
+            "Amount is too small to convert."
+        )
+    ).to_be_visible(timeout=15000)
+
+
+@pytest.mark.parametrize("amount", ["0.001", "10.123", "100.9999"])
+def test_con_008_decimal_precision_validation(conversion, amount):
+    """
+    CON-008: Verify that amounts with more than two
+    decimal places are rejected by the application.
+    """
+
+
+    # Arrange: Read the currently selected currencies.
+    source = conversion.get_from_currency()
+    target = conversion.get_to_currency()
+
+
+    if source == target:
+        target = next(c for c in CURRENCIES if c != source)
+
+
+    # Act: Enter an amount with invalid decimal precision.
+    conversion.set_conversion(amount, source, target)
+
+
+    # Assert: Verify the validation message.
+    expect(
+        conversion.get_validation_message(
+            "Use at most 2 decimal places."
+        )
+    ).to_be_visible(timeout=15000)
+
+
+@pytest.mark.parametrize("amount", ["abc", "12abc", "@#$", ""])
+def test_con_009_invalid_amount_validation(conversion, amount):
+    """
+    CON-009: Verify that invalid and empty amounts
+    do not produce a valid conversion result.
+    """
+
+
+    # Arrange: Select currencies dynamically.
+    source = conversion.get_from_currency()
+    target = conversion.get_to_currency()
+
+
+    if source == target:
+        target = next(c for c in CURRENCIES if c != source)
+
+
+    # Initialize a valid conversion.
+    conversion.set_conversion("100", source, target)
+
+
+    # Act: Enter an invalid or empty amount.
+    conversion.set_amount(amount)
+
+
+    # Assert: Verify that the entered value is preserved.
+    expect(conversion.amount_input).to_have_value(amount)
+
+
+    # Verify that no conversion result is displayed.
+    expect(conversion.converted_amount).to_have_text(
+        "—",
+        timeout=15000
+    )
+
+
+    # Non-empty invalid amounts must display an error.
+    if amount != "":
+        expect(
+            conversion.get_validation_message(
+                "Enter a valid positive number."
+            )
+        ).to_be_visible(timeout=15000)
+
+
+@pytest.mark.parametrize("amount,expected_message", [
+    ("0", "Amount must be greater than zero."),
+    ("0.00", "Amount must be greater than zero."),
+    ("-0.01", "Enter a valid positive number."),
+    ("-100", "Enter a valid positive number.")
+])
+def test_con_010_non_positive_amount_validation(
+    conversion, amount, expected_message
+):
+    """
+    CON-010: Verify that zero and negative amounts
+    are rejected with the appropriate validation message.
+    """
+
+
+    # Arrange: Select currencies dynamically.
+    source = conversion.get_from_currency()
+    target = conversion.get_to_currency()
+
+
+    if source == target:
+        target = next(c for c in CURRENCIES if c != source)
+
+
+    # Initialize a valid conversion.
+    conversion.set_conversion("100", source, target)
+
+
+    # Act: Enter a zero or negative amount.
+    conversion.set_amount(amount)
+
+
+    # Assert: Verify the entered value.
+    expect(conversion.amount_input).to_have_value(amount)
+
+
+    # Verify that no conversion result is displayed.
+    expect(conversion.converted_amount).to_have_text(
+        "—",
+        timeout=15000
+    )
+
+
+    # Verify the expected validation message.
+    expect(
+        conversion.get_validation_message(expected_message)
+    ).to_be_visible(timeout=15000)
