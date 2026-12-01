@@ -1,17 +1,47 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * *"        # nightly, 02:00 UTC
   workflow_dispatch:
+    inputs:
+      suite:
+        description: "Which tests to run"
+        type: choice
+        options: [smoke, regression, all]
+        default: smoke
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     environment: staging
-    timeout-minutes: 20
+    timeout-minutes: 45
+
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      BACKEND_EMAIL: ${{ secrets.BACKEND_EMAIL || vars.BACKEND_EMAIL }}
+      BACKEND_PASSWORD: ${{ secrets.BACKEND_PASSWORD }}
+      TRANSFER_RECIPIENT: ${{ secrets.TRANSFER_RECIPIENT }}
+      RESET_USER: ${{ secrets.RESET_USER }}
+      RESET_PASS: ${{ secrets.RESET_PASS }}
+      DUMMYPAY_USER: ${{ secrets.DUMMYPAY_USER }}
+      DUMMYPAY_PASS: ${{ secrets.DUMMYPAY_PASS }}
+      TEST_RECIPIENT_EMAIL: ${{ secrets.TEST_RECIPIENT_EMAIL }}
+      TEST_RECIPIENT_PASSWORD: ${{ secrets.TEST_RECIPIENT_PASSWORD }}
+      WALLET_TEST_EMAIL: ${{ secrets.WALLET_TEST_EMAIL }}
+      WALLET_TEST_PASSWORD: ${{ secrets.WALLET_TEST_PASSWORD }}
 
     steps:
       - name: Check out code
@@ -31,29 +61,72 @@ jobs:
       - name: Install Playwright browsers
         run: python -m playwright install --with-deps chromium
 
+      # Fail fast with a clear message instead of a silent "skipped" run.
+      - name: Check required secrets are configured
+        run: |
+          missing=0
+          for name in SUPABASE_ANON_KEY BACKEND_EMAIL BACKEND_PASSWORD DUMMYPAY_USER DUMMYPAY_PASS TRANSFER_RECIPIENT; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Required secret/variable $name is not set"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      # Pull request  -> smoke only (fast feedback)
+      # Push to main  -> everything except slow tests
+      # Nightly       -> everything
+      # Manual        -> the suite chosen in the form
+      - name: Select test suite
+        run: |
+          case "${{ github.event_name }}" in
+            pull_request)      MARKERS="smoke" ;;
+            push)              MARKERS="not slow" ;;
+            schedule)          MARKERS="" ;;
+            workflow_dispatch)
+              case "${{ inputs.suite }}" in
+                smoke)      MARKERS="smoke" ;;
+                regression) MARKERS="regression" ;;
+                *)          MARKERS="" ;;
+              esac ;;
+          esac
+          echo "MARKERS=$MARKERS" >> "$GITHUB_ENV"
+          echo "Selected marker expression: '${MARKERS:-<all tests>}'"
+
       - name: Run tests
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          BACKEND_EMAIL: ${{ vars.BACKEND_EMAIL }}
-          BACKEND_PASSWORD: ${{ secrets.BACKEND_PASSWORD }}
-          TRANSFER_RECIPIENT: ${{ secrets.TRANSFER_RECIPIENT }}
-          RESET_USER: ${{ secrets.RESET_USER }}
-          RESET_PASS: ${{ secrets.RESET_PASS }}
-          DUMMYPAY_USER: ${{ secrets.DUMMYPAY_USER }}
-          DUMMYPAY_PASS: ${{ secrets.DUMMYPAY_PASS }} 
-          TEST_RECIPIENT_EMAIL: ${{ secrets.TEST_RECIPIENT_EMAIL }} 
-          WALLET_TEST_EMAIL: ${{ secrets.WALLET_TEST_EMAIL }} 
-          WALLET_TEST_PASSWORD: ${{ secrets.WALLET_TEST_PASSWORD }}
-          TEST_RECIPIENT_PASSWORD: ${{ secrets.TEST_RECIPIENT_PASSWORD }}
+        run: |
+          mkdir -p reports
+          if [ -n "$MARKERS" ]; then M=(-m "$MARKERS"); else M=(); fi
+          python -m pytest "${M[@]}" \
+            --html=reports/report.html --self-contained-html \
+            --junitxml=reports/junit.xml \
+            --screenshot only-on-failure --output test-results
 
-        # Playwright runs headless by default, so no virtual display is needed
-        run: python -m pytest tests --tracing retain-on-failure --output test-results
+      - name: Add results to the job summary
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os, xml.etree.ElementTree as ET
+          p = "reports/junit.xml"
+          if not os.path.exists(p):
+              print("No JUnit report was produced.")
+          else:
+              s = ET.parse(p).getroot()
+              s = s if s.tag == "testsuite" else s.find("testsuite")
+              total, fail, err, skip = (int(s.get(k, 0)) for k in ("tests", "failures", "errors", "skipped"))
+              print("### Test results")
+              print("| Total | Passed | Failed | Errors | Skipped | Duration |")
+              print("|---|---|---|---|---|---|")
+              print(f"| {total} | {total - fail - err - skip} | {fail} | {err} | {skip} | {float(s.get('time', 0)):.0f}s |")
+          PY
 
-      - name: Upload Playwright traces
-        if: failure()
+      - name: Upload HTML report and artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-traces
-          path: test-results/
-          retention-days: 7
+          name: test-reports
+          path: |
+            reports/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

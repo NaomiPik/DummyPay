@@ -18,7 +18,8 @@ wallet application (all balances are fictional, no real money is moved).
 | `utilities/consts.py` | Shared constants (currencies, RPC function names, symbols) |
 | `config.py` | Settings read from environment variables |
 | `conftest.py` | Shared fixtures: `login_page`, `logged_in` |
-| `.github/workflows/ci.yml` | Runs the suite on every push and pull request to `main` |
+| `.github/workflows/ci.yml` | CI: smoke on pull requests, full run after merge, nightly run, HTML report as artifact |
+| `.env.example` | List of required environment variables (names only, no values) |
 
 ## Setup
 
@@ -29,7 +30,7 @@ pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-Create a `.env` file in the project root (it is ignored by git; never commit it):
+Copy `.env.example` to `.env` in the project root and fill in the values (`.env` is ignored by git; never commit it):
 
 | Variable | Meaning |
 |---|---|
@@ -50,7 +51,27 @@ python -m pytest tests/test_dashboard.py  # a single file
 python -m pytest --headed                 # watch the browser
 ```
 
-Markers: `smoke`, `regression`, `negative` (registered in `pytest.ini`).
+Markers: `smoke`, `regression`, `negative`, `slow` (registered in `pytest.ini`).
+
+### HTML report
+
+```bash
+python -m pytest -m smoke --html=reports/report.html --self-contained-html --junitxml=reports/junit.xml
+```
+
+The report shows totals, passed/failed/skipped, duration, test names and failure messages.
+In CI it is uploaded as the `test-reports` artifact on every run (also when tests fail).
+
+### CI (GitHub Actions)
+
+| Trigger | Tests |
+|---|---|
+| Pull request to `main` | `smoke` |
+| Push / merge to `main` | everything except `slow` |
+| Nightly (02:00 UTC) | everything |
+| Manual (`workflow_dispatch`) | smoke, regression or all |
+
+Credentials are read from GitHub Secrets; the run fails early if a required secret is missing.
 
 ## Conventions
 
