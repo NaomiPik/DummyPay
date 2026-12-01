@@ -1,8 +1,3 @@
-# from playwright.sync_api import expect
-
-# from pages.dummypay_base import DummyPayBase
-
-
 # class SendMoney(DummyPayBase):
 #     """Page object for the four-step fictional-funds transfer flow."""
 

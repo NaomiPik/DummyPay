@@ -1,17 +1,5 @@
-# from utilities.backend.backend_base import rpc
-# from utilities.consts import FUNCTIONS
-
-# __all__ = ["get_wallet_summary"]
-
-
-# def get_wallet_summary():
-#     return rpc(FUNCTIONS.WALLET_SUMMARY)
-
-
 from utilities.backend.backend_base import rpc, table
 from utilities.consts import FUNCTIONS, TABLES
-
-
 
 
 __all__ = [
@@ -19,8 +7,6 @@ __all__ = [
     "get_all_wallets",
     "get_available_transfer_currency",
 ]
-
-
 
 
 def get_wallet_summary(*, email=None, password=None):
@@ -32,8 +18,6 @@ def get_wallet_summary(*, email=None, password=None):
         email=email,
         password=password
     )
-
-
 
 
 def get_all_wallets(*, email=None, password=None):

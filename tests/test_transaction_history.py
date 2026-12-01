@@ -510,8 +510,6 @@ def test_th_009_combined_filters(transaction_history_page):
     )
 
 
-
-
 # מטרת הבדיקה: לוודא שלחיצה על Clear מאפסת את כל ארבעת המסננים ומחזירה את רשימת העסקאות המקורית.
 # BUG
 @pytest.mark.regression
@@ -591,8 +589,6 @@ def test_th_010_clear_filters(transaction_history_page):
 
     # Verify that Clear is disabled after resetting all filters.
     expect(history.clear_button).to_be_disabled()
-
-
 
 
 # מה הבדיקה מכסה?
@@ -702,8 +698,6 @@ def test_th_012_invalid_date_range(transaction_history_page):
     ), "Identical From and To dates should be valid"
 
 
-
-
 # מה הבדיקה מכסה?
 # - תקינות כפתור Next.
 # - תקינות כפתור Previous.
@@ -790,8 +784,6 @@ def test_th_013_pagination(transaction_history_page):
 
 
     expect(history.previous_button).to_be_disabled()
-
-
 
 
 # מה הבדיקה מכסה?
@@ -919,12 +911,6 @@ def test_th_014_transaction_details_modal(
 
 
     expect(modal).to_be_hidden()
-
-
-    # assert_transaction_rows(
-    #     history.transaction_rows,
-    #     api_transactions
-    # )
 
 
 # מה הבדיקה מכסה?
