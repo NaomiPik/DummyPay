@@ -1,5 +1,5 @@
-
 import pytest
+import re
 from config import USER, PASSWORD
 from itertools import permutations
 from utilities.consts import CURENCY
@@ -90,6 +90,13 @@ def test_con_002_same_currency_conversion(conversion, currency):
 
 
     # Verify the exchange rate and conversion result.
+    expect(
+        conversion.section.get_by_text(
+            re.compile(
+                rf"Rate:\s*1\s+{currency}\s*=\s*1(\.0+)?\s+{currency}\b"
+            )
+        )
+    ).to_be_visible(timeout=15000)
     assert conversion.get_displayed_rate() == Decimal("1")
     conversion.expect_converted_amount(Decimal(amount))
 
