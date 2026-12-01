@@ -739,7 +739,7 @@ def test_DASH_004_rates_widget_matches_wallets_page(logged_in):
 
     wallets = logged_in.go_to_wallets()
     for currency, rate in dashboard_rates.items():
-        assert wallets.get_exchange_rate(currency) == rate, currency
+        assert wallets.get_exchange_rate(currency, from_currency="ILS") == rate, currency
 
 
 @pytest.mark.regression

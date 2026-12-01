@@ -4,4 +4,5 @@ pytest-playwright
 pytest-html
 python-dotenv
 requests
+tzdata==2026.6
 
