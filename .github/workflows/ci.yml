@@ -42,6 +42,11 @@ jobs:
           RESET_PASS: ${{ secrets.RESET_PASS }}
           DUMMYPAY_USER: ${{ secrets.DUMMYPAY_USER }}
           DUMMYPAY_PASS: ${{ secrets.DUMMYPAY_PASS }} 
+          TEST_RECIPIENT_EMAIL: ${{ secrets.TEST_RECIPIENT_EMAIL }} 
+          WALLET_TEST_EMAIL: ${{ secrets.WALLET_TEST_EMAIL }} 
+          WALLET_TEST_PASSWORD: ${{ secrets.WALLET_TEST_PASSWORD }}
+          TEST_RECIPIENT_PASSWORD: ${{ secrets.TEST_RECIPIENT_PASSWORD }}
+
         # Playwright runs headless by default, so no virtual display is needed
         run: python -m pytest tests --tracing retain-on-failure --output test-results
 

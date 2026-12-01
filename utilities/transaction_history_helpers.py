@@ -168,3 +168,15 @@ def date_to_api_timestamp(selected_date: date) -> str:
 
 
     return local_datetime.astimezone(timezone.utc).isoformat()
+
+def assert_transaction_rows(rows: Locator, transactions: list[dict]) -> None:
+    """Verify that the UI rows match the backend transactions, in order."""
+
+    expect(rows).to_have_count(len(transactions))
+
+    for index, transaction in enumerate(transactions):
+        expected = "".join(build_expected_row(transaction).split())
+        pattern = re.compile(
+            r"\s*".join(re.escape(ch) for ch in expected)
+        )
+        expect(rows.nth(index)).to_have_text(pattern)

@@ -49,7 +49,7 @@ def get_all_wallets(*, email=None, password=None):
     )
 
 
-    return response.json()
+    return response
 def get_available_transfer_currency(
     recipient_email,
     recipient_password,

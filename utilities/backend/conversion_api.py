@@ -80,7 +80,7 @@ def get_exchange_rates(
     )
 
 
-    return response.json(parse_float=Decimal)
+    return response
 
 
 
@@ -113,7 +113,7 @@ def get_exchange_rate(
     )
 
 
-    rates = response.json(parse_float=Decimal)
+    rates = response
 
 
     # Verify that exactly one exchange rate exists.

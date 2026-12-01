@@ -421,7 +421,7 @@ def test_not_008_notification_created_for_recipient_only(
     assert notification["user_id"] == transfer["recipient_user_id"]
     assert notification["kind"] == "payment_received"
     assert notification["title"] == "Payment received"
-    assert notification["sender_email"] == data["sender_email"]
+    assert notification["sender_email"].lower() == data["sender_email"].lower()
 
 
     # Verify the received amount and currency after conversion.

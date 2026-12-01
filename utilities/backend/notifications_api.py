@@ -46,7 +46,7 @@ def get_notifications(
         params,
         email=email,
         password=password
-    ).json()
+    )
 
 
 
@@ -72,7 +72,7 @@ def get_unread_notification_ids(
 
     return [
         notification["id"]
-        for notification in response.json()
+        for notification in response
     ]
 
 
