@@ -9,9 +9,33 @@ load_dotenv()
 __all__ = ["rpc", "table"]
 
 URL = "https://vtimmqlnyoyxiwczfdwf.supabase.co"
-ANON_KEY = os.environ["SUPABASE_ANON_KEY"]
-EMAIL = os.environ["BACKEND_EMAIL"]
-PASSWORD = os.environ["BACKEND_PASSWORD"]
+
+# Credentials are read lazily (on first use), not when the module is imported.
+# This lets UI-only runs and test collection work without backend variables;
+# a clear error is raised only when an API call actually needs them.
+_ENV_NAMES = {
+    "ANON_KEY": "SUPABASE_ANON_KEY",
+    "EMAIL": "BACKEND_EMAIL",
+    "PASSWORD": "BACKEND_PASSWORD",
+}
+
+
+def _env(name):
+    """Return a required environment variable or fail with a clear message."""
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(
+            f"Environment variable {name} is required for API calls "
+            "(see .env.example)."
+        )
+    return value
+
+
+def __getattr__(name):
+    """Keep ``backend_base.ANON_KEY`` / ``EMAIL`` / ``PASSWORD`` working (lazy)."""
+    if name in _ENV_NAMES:
+        return _env(_ENV_NAMES[name])
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def sign_in(email, password):
@@ -19,7 +43,7 @@ def sign_in(email, password):
 
     r = requests.post(
         f"{URL}/auth/v1/token?grant_type=password",
-        headers={"apikey": ANON_KEY},
+        headers={"apikey": _env("SUPABASE_ANON_KEY")},
         json={"email": email, "password": password},
     )
 
@@ -35,7 +59,7 @@ def _session(email, password) -> requests.Session:
     token = sign_in(email, password)
 
     session.headers.update({
-        "apikey": ANON_KEY,
+        "apikey": _env("SUPABASE_ANON_KEY"),
         "Authorization": f"Bearer {token}"
     })
 
@@ -48,8 +72,8 @@ def _request(method, path, *, email=None, password=None, **kwargs):
     if (email is None) != (password is None):
         raise ValueError("Both email and password must be provided")
 
-    account_email = email if email is not None else EMAIL
-    account_password = password if password is not None else PASSWORD
+    account_email = email if email is not None else _env("BACKEND_EMAIL")
+    account_password = password if password is not None else _env("BACKEND_PASSWORD")
 
     session = _session(account_email, account_password)
 
