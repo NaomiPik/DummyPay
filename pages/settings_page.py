@@ -49,3 +49,13 @@ class SettingsPage(DummyPayBase):
             expect(dialog).to_be_visible()
             dialog.get_by_role("button", name="Confirm change").click()
             expect(dialog).to_be_hidden(timeout=15000)
+
+    def restore_display_name(self, name):
+        """Cleanup helper: put the saved name back; does nothing if it is already saved."""
+        self.name_input.fill(name)
+        try:
+            expect(self.save_button).to_be_enabled(timeout=1000)
+        except AssertionError:
+            return
+        self.save_button.click()
+        expect(self.name_toast).to_be_visible()
