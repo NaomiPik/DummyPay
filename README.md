@@ -73,6 +73,17 @@ In CI it is uploaded as the `test-reports` artifact on every run (also when test
 
 Credentials are read from GitHub Secrets; the run fails early if a required secret is missing.
 
+## Authentication in UI tests
+
+- `tests/test_login.py` is the only place where every test performs a real UI login (it is what is being tested).
+- All other UI tests use the `logged_in` fixture: one real UI login per account per test session
+  (`utilities/ui_auth.py`), then every test gets its **own fresh browser context** seeded with a private copy
+  of that session. Tests cannot affect each other's browser state.
+- The saved session is refreshed automatically after `AUTH_STATE_TTL_SECONDS` (default 1500) or when the
+  application rejects it; a second rejection fails with a clear `AuthenticationError`.
+- Another account: use the `login_as(email, password)` fixture (see `wallet_creation_page`).
+- `UI_AUTH_REUSE=0` switches back to a UI login in every test (for troubleshooting).
+
 ## Conventions
 
 - Every test has an ID (`DASH-005`, `WAL-012`, `CON-009`) and a docstring stating its purpose.

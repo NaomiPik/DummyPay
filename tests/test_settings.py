@@ -14,6 +14,16 @@ from utilities.consts import CURRENCY_SYMBOLS
 def settings(logged_in):
     return logged_in.go_to_settings()
 
+def restore_display_name(self, name):
+        """Cleanup helper: put the saved name back; does nothing if it is already saved."""
+        self.name_input.fill(name)
+        try:
+            expect(self.save_button).to_be_enabled(timeout=1000)
+        except AssertionError:
+            return
+        self.save_button.click()
+        expect(self.name_toast).to_be_visible()
+
 
 # ------------------------------------------------------------------ smoke
 
@@ -62,19 +72,32 @@ def test_SET_005_saving_name_updates_profile(settings):
         expect(settings.profile_card).to_contain_text(new_name)
         expect(settings.save_button).to_be_disabled()
     finally:
-        settings.rename(original)               # always restore the name
+        # settings.rename(original)               # always restore the name
+        settings.restore_display_name(original)
 
-
+# @pytest.mark.regression
+# def test_SET_006_two_character_name_is_accepted(settings):
+#     """Boundary: exactly 2 characters is the shortest valid name."""
+#     original = settings.get_display_name()
+#     try:
+#         settings.rename("AB")
+#         expect(settings.name_error).not_to_be_visible()
+#         expect(settings.profile_card).to_contain_text("AB")
+#     finally:
+#         settings.rename(original)
 @pytest.mark.regression
 def test_SET_006_two_character_name_is_accepted(settings):
     """Boundary: exactly 2 characters is the shortest valid name."""
     original = settings.get_display_name()
+    new_name = "AB" if original != "AB" else "CD"   # must differ from the saved name
     try:
-        settings.rename("AB")
+        settings.rename(new_name)
         expect(settings.name_error).not_to_be_visible()
-        expect(settings.profile_card).to_contain_text("AB")
+        expect(settings.profile_card).to_contain_text(new_name)
+        expect(settings.name_input).to_have_value(new_name)
+        expect(settings.save_button).to_be_disabled()
     finally:
-        settings.rename(original)
+        settings.restore_display_name(original)
 
 
 @pytest.mark.negative
