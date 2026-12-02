@@ -1,62 +1,4 @@
-# @pytest.mark.regression
-# def test_SendMoney_API_010_self_transfer_behavior_is_recorded():
-#     """A transfer addressed to the sender is rejected or has no net balance effect."""
-#     balance_before = get_wallet_balance("ILS")
-#     lookup_response = lookup_recipient_response({"p_email": USER})
-#     if not lookup_response.ok:
-#         print(
-#             "Self-transfer lookup rejected: "
-#             f"HTTP {lookup_response.status_code}: {lookup_response.text}"
-#         )
-#         assert get_wallet_balance("ILS") == balance_before
-#         return
 
-#     lookup_data = lookup_response.json()
-#     recipient = (
-#         lookup_data[0] if isinstance(lookup_data, list) and lookup_data else lookup_data
-#     )
-#     if not isinstance(recipient, dict) or not recipient.get("user_id"):
-#         print(f"Self-transfer recipient lookup returned no user: {lookup_data!r}")
-#         assert get_wallet_balance("ILS") == balance_before
-#         return
-
-#     recipient_response = create_transfer_quote_response(
-#         {
-#             "p_recipient_id": recipient["user_id"],
-#             "p_sending_currency": "ILS",
-#             "p_amount_minor": 1,
-#             "p_input_side": "send",
-#         }
-#     )
-#     if not recipient_response.ok:
-#         print(
-#             "Self-transfer quote rejected: "
-#             f"HTTP {recipient_response.status_code}: {recipient_response.text}"
-#         )
-#         assert get_wallet_balance("ILS") == balance_before
-#         return
-
-#     quote = response_object(recipient_response)
-#     execute_response = execute_transfer_response(
-#         {
-#             "p_quote_id": quote["quote_id"],
-#             "p_idempotency_key": str(uuid.uuid4()),
-#         }
-#     )
-#     if execute_response.ok:
-#         transaction = response_object(execute_response)
-#         print(f"Self-transfer completed by API: transaction {transaction.get('id')}")
-#         assert transaction["sender_user_id"] == transaction["recipient_user_id"]
-#     else:
-#         print(
-#             "Self-transfer execute rejected: "
-#             f"HTTP {execute_response.status_code}: {execute_response.text}"
-#         )
-#     assert get_wallet_balance("ILS") == balance_before, (
-#         "A self-transfer changed the sender's net ILS balance"
-#     )
-
-# Place at: tests/send_money/test_send_money_api.py
 """Send Money - API tests (Supabase RPC via utilities.backend.transfers).
 
 All amounts are in minor units (1000 == 10.00 ILS). Authentication is handled
@@ -67,9 +9,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
-
 import pytest
-
 from config import (
     RECIPIENT_EMAIL,
     RESET_PASS,

@@ -1,4 +1,4 @@
-# Place at: tests/send_money/conftest.py
+
 """Fixtures shared by the Send Money UI and API suites."""
 
 from dataclasses import dataclass

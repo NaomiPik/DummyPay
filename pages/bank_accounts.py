@@ -1,11 +1,7 @@
 from pages.dummypay_base import DummyPayBase
 
 
-
-
 class BankAccounts(DummyPayBase):
-
-
 
 
     def __init__(self, page):
@@ -16,12 +12,6 @@ class BankAccounts(DummyPayBase):
         self.button_add_account=self.page.get_by_role("button", name="Add bank account")
         self.empty_state_title=self.page.get_by_text("No bank accounts yet", exact=True)
         self.empty_state_description=self.page.get_by_text("Add a simulated bank account to see it here.", exact=True)
-
-
-
-
-
-
         self.dialog=self.page.get_by_role("dialog", name="Add a simulated bank account")
         self.main_heading_dialog=self.dialog.get_by_role("heading", name="Add a simulated bank account", level=2)
         self.second_heading=self.dialog.get_by_text("Not connected to any bank. No real transfers are made. Only a masked account number is stored.")
@@ -38,19 +28,19 @@ class BankAccounts(DummyPayBase):
         self.confirm_delete_button = self.confirm_delete_dialog.get_by_role("button", name="Remove")
 
 
-    
-
 
     def click_add_account(self):
         self.button_add_account.click()
 
 
-
-
     def fill_account_details(self, account_holder, bank_name, iban_or_account_number):
 
 
+
+
         self.account_holder_name.fill(account_holder)
+
+
 
 
        
@@ -60,9 +50,17 @@ class BankAccounts(DummyPayBase):
 
 
 
+
+
+
+
+
+
     def select_country(self, country):
         self.country.click()
         self.page.get_by_role("option", name=country, exact=True).click()
+
+
 
 
     def select_currency(self, currency):
@@ -72,17 +70,23 @@ class BankAccounts(DummyPayBase):
 
 
 
+
+
+
+
     def get_bank_account_by_name(self, bank_name):
          
          return self.page.get_by_role("listitem").filter(has_text=bank_name)
 
 
-
-
     def remove_account_bank(self, bank_account):
+
+
 
 
          remove_button = bank_account.get_by_role("button", name="Remove")
          remove_button.click()
 
 
+    def submit_account(self):
+        self.button_add_bank_account.click()

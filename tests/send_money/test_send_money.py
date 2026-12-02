@@ -1,23 +1,4 @@
-# @pytest.mark.slow
-# @pytest.mark.regression
-# @needs_recipient
-# def test_SendMoney_017_expired_quote_real_time_new_quote_restores_confirm(logged_in):
-#     """After a real 60s expiry, Get new quote restores the timer and the Confirm button."""
-#     ensure_ils_balance(1000)
-#     flow = open_send_money(logged_in)
-#     reach_amount(flow)
-#     reach_review(flow, "10.00")
-#     confirm = flow.confirm_button()
 
-#     expired = flow.page.get_by_role("alert").filter(has_text="This quote has expired")
-#     expect(expired).to_be_visible(timeout=75_000)
-#     expect(confirm).to_be_disabled()
-#     flow.page.get_by_role("button", name="Get new quote", exact=True).click()
-
-#     expect(flow.page.get_by_text(re.compile(r"Quote valid for \d+s"))).to_be_visible()
-#     expect(confirm).to_be_enabled()
-
-# Place at: tests/send_money/test_send_money_ui.py
 """Send Money - UI tests (Playwright).
 
 Fixtures (conftest.py) own the navigation, so each test states only what it verifies.
