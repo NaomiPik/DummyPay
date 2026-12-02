@@ -3,8 +3,6 @@ from playwright.sync_api import Page, Locator, expect
 from pages.dummypay_base import DummyPayBase
 
 
-
-
 class TransactionHistory(DummyPayBase):
     """Page Object for the Transaction History page."""
 

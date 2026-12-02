@@ -1,53 +1,5 @@
-# class SendMoney(DummyPayBase):
-#     """Page object for the four-step fictional-funds transfer flow."""
 
-#     def __init__(self, page):
-#         super().__init__(page)
-#         self.heading = page.get_by_role("heading", name="Send Money", exact=True)
-#         self.recipient_email = page.get_by_role(
-#             "textbox", name="Recipient's email", exact=True
-#         )
-#         self.find_recipient_button = page.get_by_role(
-#             "button", name="Find recipient", exact=True
-#         )
-#         self.continue_button = page.get_by_role(
-#             "button", name="Continue", exact=True
-#         )
-
-#     def is_loaded(self):
-#         return self.heading.is_visible()
-
-#     def open(self):
-#         self.page.get_by_role("link", name="Send Money", exact=True).click()
-#         expect(self.heading).to_be_visible()
-#         return self
-
-#     def find_recipient(self, email):
-#         self.recipient_email.fill(email)
-#         self.find_recipient_button.click()
-
-#     def continue_to_amount(self):
-#         self.continue_button.click()
-#         expect(
-#             self.page.get_by_text(
-#                 "Choose the wallet to send from and how much.", exact=True
-#             )
-#         ).to_be_visible()
-
-#     def amount_field(self):
-#         spinbuttons = self.page.get_by_role("spinbutton")
-#         if spinbuttons.count():
-#             return spinbuttons.first
-#         return self.page.get_by_role("textbox").last
-
-#     def review_button(self):
-#         return self.page.get_by_role(
-#             "button", name="Review transfer", exact=True
-#         )
-
-# Place at: pages/send_money.py  (replaces the existing page object)
 from playwright.sync_api import expect
-
 from pages.dummypay_base import DummyPayBase
 
 RECIPIENT_STEP_TEXT = "Enter the email address of a registered DummyPay user."

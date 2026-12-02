@@ -1,9 +1,3 @@
-    
-
-
-    
-
-
 import re
 from decimal import Decimal
 from pages.conversion_page import ConversionPage

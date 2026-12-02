@@ -1,5 +1,4 @@
 from playwright.sync_api import expect
-
 from pages.dummypay_base import DummyPayBase
 
 

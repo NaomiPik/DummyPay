@@ -1,7 +1,6 @@
+
 from playwright.sync_api import expect
 import uuid
-
-
 
 
 def create_bank_account(bank_accounts_page):
