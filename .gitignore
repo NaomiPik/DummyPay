@@ -19,3 +19,5 @@ blob-report/
 
 # Environment variables
 .env
+# Test reports
+reports/
