@@ -7,6 +7,7 @@ from utilities.backend.transaction_api import send_funds
 from utilities.consts import CURENCY
 from utilities.backend.wallets_api import get_available_transfer_currency
 from utilities.backend.notifications_api import get_notifications
+from utilities.ui_auth import AuthStateStore, open_authenticated_dashboard
 
 
 @pytest.fixture
@@ -17,17 +18,36 @@ def login_page(page):
     return lp
 
 
-@pytest.fixture
-def logged_in(login_page):
-    # returns DashboardPage
-    return login_page.login_successfully(USER, PASSWORD)
+@pytest.fixture(scope="session")
+def auth_store(browser, browser_context_args):
+    """One real UI login per account for the whole test session.
+
+    The saved session is only a template: every test gets its own fresh
+    browser context with a private copy of it (see utilities/ui_auth.py).
+    """
+    return AuthStateStore(browser, browser_context_args, BASE_URL)
 
 
 @pytest.fixture
-def logged_in_conversion(login_page):
-    dashboard = login_page.login_successfully(USER, PASSWORD)
-    dashboard.page.wait_for_load_state("networkidle")
-    return dashboard
+def login_as(page, auth_store):
+    """Factory: authenticate this test's page as any account; returns the Dashboard."""
+
+    def _login(email, password):
+        return open_authenticated_dashboard(page, auth_store, email, password)
+
+    return _login
+
+
+@pytest.fixture
+def logged_in(login_as):
+    """Dashboard of the main test account, already authenticated (no UI login)."""
+    return login_as(USER, PASSWORD)
+
+
+@pytest.fixture
+def logged_in_conversion(logged_in):
+    logged_in.page.wait_for_load_state("networkidle")
+    return logged_in
 
 
 @pytest.fixture
@@ -218,24 +238,11 @@ def wallet_test_auth():
 
 
 @pytest.fixture
-def wallet_creation_page(login_page, wallet_test_auth):
+def wallet_creation_page(login_as, wallet_test_auth):
     """Provide an authenticated Wallets page for wallet creation tests."""
 
+    # Authenticate as the dedicated wallet test account.
+    dashboard = login_as(wallet_test_auth["email"], wallet_test_auth["password"])
 
-    # Log in using the dedicated wallet test account.
-    dashboard = login_page.login_successfully(
-        wallet_test_auth["email"],
-        wallet_test_auth["password"]
-    )
-
-
-    # Navigate to the Wallets page.
-    wallets = dashboard.go_to_wallets()
-
-
-    wallets.wait_until_loaded()
-
-
-    return wallets
-
-
+    # go_to_wallets() already waits until the Wallets page has loaded.
+    return dashboard.go_to_wallets()
