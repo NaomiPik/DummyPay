@@ -91,3 +91,9 @@ class DummyPayBase(BasePage):
         notifications.wait_until_loaded()
 
         return notifications
+
+
+    def go_to_payment_cards(self):
+        from pages.payment_cards_page import PaymentCards
+        self.page.get_by_role("link", name="Payment Cards").click()
+        return PaymentCards(self.page)
